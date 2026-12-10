@@ -87,4 +87,64 @@ const login = async (req, res, next) => {
   }
 };
 
-export { register, login };
+const refresh = async (req, res, next) => {
+  const cookieRefereshToken = req.cookie("refreshtoken");
+  if (!cookieRefereshToken) {
+    return next({
+      message: "Refresh token missing",
+      statusCode: 401,
+    });
+  }
+  const tokenHash = hashRefreshToken(cookieRefereshToken);
+  const session = await Session.findOne({ tokenHash });
+  if (!session) {
+    return next({
+      message: "Token expired or invalid",
+      statusCode: 401,
+    });
+  }
+  if (session.revokedAt != null) {
+    // revoke all session.
+    await Session.updateMany(
+      { familyId: session.familyId },
+      { revokedAt: new Date() },
+    );
+    return next({
+      messsage: "Refresh token reuse detected. Please login again.",
+      statusCode: 401,
+    });
+  }
+  if (session.expiresAt <= new Date()) {
+    return next({
+      message: "Invalid or expired refresh token",
+      statusCode: 401,
+    });
+  }
+
+  //* Token rotation:
+  // - revoke the current token.
+  await session.updateOne({ expiresAt: new Date() });
+  // - generate new R.token.
+  const refreshToken = generateRefreshToken();
+  // - store the original R.token in cookie, Then hash it for the new session.
+  res.cookie("refreshToken", refreshToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    path: "/auth",
+  });
+  const hashedToken = hashRefreshToken(refreshToken);
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  await Session.create({
+    tokenHash: hashedToken,
+    expiresAt,
+    familyId: session.familyId,
+    userId: session.userId,
+  });
+  // - generate A.token the return it.
+  const accessToken = generateAccessToken({ sub: session.userId });
+  return res.status(200).json({ accessToken });
+};
+
+export { register, login, refresh };
