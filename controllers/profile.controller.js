@@ -16,4 +16,4 @@ const me = async (req, res, next) => {
   }
 };
 
-exports = { me };
+export { me };
