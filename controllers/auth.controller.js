@@ -13,18 +13,25 @@ const register = async (req, res, next) => {
   // Steps:
   const { name, email, password } = req.body;
   try {
-    const hashPassword = await hash(password, 8);
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser) {
+      return next({ message: "Email already exists", statusCode: 409 });
+    }
+
+    const hashedPassword = await hash(password, 12);
+
     const user = await User.create({
       name,
       email,
-      password: hashPassword,
+      password: hashedPassword,
     });
-    res
-      .status(201)
-      .json(
-        { message: "User registered successfully" },
-        { id: user._id, name: user.name, email: user.email },
-      );
+    return res.status(201).json({
+      message: "User registered successfully",
+      id: user._id,
+      name: user.name,
+      email: user.email,
+    });
   } catch (error) {
     next({ message: error.message, statusCode: 451 });
   }
@@ -32,23 +39,30 @@ const register = async (req, res, next) => {
 
 const login = async (req, res, next) => {
   const { email, password } = req.body;
+  console.log(email);
+  console.log(password);
   try {
     // Find user.
     const user = await User.findOne({ email });
     // Verify credentials.
     if (!user) {
-      return next({ message: "email or password incorrect", statusCode: 401 });
+      return next({ message: "Invalid email or password", statusCode: 401 });
     }
+
     if (!(await compare(password, user.password))) {
-      return next({ message: "email or password incorrect", statusCode: 401 });
+      return next({
+        message: "Invalid email or password",
+        statusCode: 401,
+      });
     }
+
     // Generate tokens:[A.token | R.token].
     const accessToken = generateAccessToken({ sub: user.id });
     const refreshToken = generateRefreshToken();
     // hash R.token.
     const tokenHash = hashRefreshToken(refreshToken);
     // Create session.
-    const familyId = mongoose.Types.ObjectId;
+    const familyId = new mongoose.Types.ObjectId();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     await Session.create({
       userId: user._id,

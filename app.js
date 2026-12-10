@@ -3,12 +3,16 @@ import { configDotenv } from "dotenv";
 import cookieParser from "cookie-parser";
 import bootstrap from "./utils/bootstarp.js";
 import connectDataBase from "./config/database.config.js";
+import { authRoute } from "./routes/auth.route.js";
 
 configDotenv();
+
 const app = express();
 
 app.use(express.json());
 app.use(cookieParser());
+
+app.use("/auth", authRoute);
 
 app.use((error, req, res, _) => {
   return res
