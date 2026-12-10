@@ -10,6 +10,12 @@ const app = express();
 app.use(express.json());
 app.use(cookieParser());
 
+app.use((error, _, res, _) => {
+  return res
+    .status(error.statusCode)
+    .json({ message: error.message, statusCode: error.statusCode });
+});
+
 // Starting the server.
 bootstrap(() =>
   app.listen(process.env.PORT, async (error) => {

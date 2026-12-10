@@ -34,6 +34,6 @@ const userSchema = new mongoose.Schema(
   },
 );
 
-const UserModel = new mongoose.model("User", userSchema);
+const UserModel = mongoose.model("User", userSchema);
 
 export default UserModel;
